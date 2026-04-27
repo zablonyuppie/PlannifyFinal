@@ -1,6 +1,6 @@
 // ============================================================
 // src/services/eventService.js
-// Fixed: updateEvent now works correctly for editing
+// Fast loading with fallback queries for missing indexes
 // ============================================================
 
 import {
@@ -25,7 +25,6 @@ export const createEvent = async (eventData) => {
 };
 
 export const updateEvent = async (id, updates) => {
-  // Remove undefined values before saving
   const clean = Object.fromEntries(
     Object.entries(updates).filter(([_, v]) => v !== undefined)
   );
@@ -49,8 +48,8 @@ export const getAllEvents = async () => {
     const q    = query(eventsCol(), where('status', '==', 'active'), orderBy('createdAt', 'desc'));
     const snap = await getDocs(q);
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
-  } catch (e) {
-    // If index not ready, fall back to unordered query
+  } catch {
+    // Fallback without orderBy
     const snap = await getDocs(query(eventsCol(), where('status', '==', 'active')));
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   }
@@ -61,25 +60,41 @@ export const getOrganizerEvents = async (organizerId) => {
     const q    = query(eventsCol(), where('organizerId', '==', organizerId), orderBy('createdAt', 'desc'));
     const snap = await getDocs(q);
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
-  } catch (e) {
-    // Fallback if index not ready
+  } catch {
+    // Fallback without orderBy
     const snap = await getDocs(query(eventsCol(), where('organizerId', '==', organizerId)));
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   }
 };
 
 export const subscribeToEvents = (callback) => {
-  try {
-    const q = query(eventsCol(), where('status', '==', 'active'), orderBy('createdAt', 'desc'));
-    return onSnapshot(q, snap => callback(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
-      // On error fall back to simple query
-      () => {
-        const q2 = query(eventsCol(), where('status', '==', 'active'));
-        return onSnapshot(q2, snap => callback(snap.docs.map(d => ({ id: d.id, ...d.data() }))));
-      }
-    );
-  } catch {
-    const q = query(eventsCol(), where('status', '==', 'active'));
-    return onSnapshot(q, snap => callback(snap.docs.map(d => ({ id: d.id, ...d.data() }))));
-  }
+  // Try ordered query first
+  const qOrdered = query(
+    eventsCol(),
+    where('status', '==', 'active'),
+    orderBy('createdAt', 'desc')
+  );
+
+  const unsubscribe = onSnapshot(
+    qOrdered,
+    // Success handler
+    (snap) => {
+      callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    },
+    // Error handler — fall back to simple query without orderBy
+    (error) => {
+      console.warn('Ordered query failed, using simple fallback:', error.message);
+      const qSimple = query(eventsCol(), where('status', '==', 'active'));
+      onSnapshot(
+        qSimple,
+        (snap) => callback(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
+        (err) => {
+          console.error('Simple query also failed:', err.message);
+          callback([]); // Stop loading spinner
+        }
+      );
+    }
+  );
+
+  return unsubscribe;
 };

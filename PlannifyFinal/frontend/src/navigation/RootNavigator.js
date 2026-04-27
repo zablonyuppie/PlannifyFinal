@@ -1,13 +1,17 @@
+// ============================================================
+// src/navigation/RootNavigator.js
+// Fixed: organizer role correctly routes to OrganizerStack
+// ============================================================
+
 import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator }   from '@react-navigation/bottom-tabs';
-import { Text, View } from 'react-native';
+import { Text, View, ActivityIndicator } from 'react-native';
 import { COLORS, FONTS } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
-import LoadingScreen from '../components/LoadingScreen';
 
-// Auth
+// Auth screens
 import SplashScreen      from '../screens/Auth/SplashScreen';
 import LoginScreen       from '../screens/Auth/LoginScreen';
 import RegisterScreen    from '../screens/Auth/RegisterScreen';
@@ -17,7 +21,7 @@ import SetPasswordScreen from '../screens/Auth/SetPasswordScreen';
 // Landing
 import LandingScreen from '../screens/Landing/LandingScreen';
 
-// Attendee
+// Attendee screens
 import AttendeeHomeScreen        from '../screens/Attendee/HomeScreen';
 import EventDetailScreen         from '../screens/Attendee/EventDetailScreen';
 import BookingScreen             from '../screens/Attendee/BookingScreen';
@@ -25,7 +29,7 @@ import BookingConfirmationScreen from '../screens/Attendee/BookingConfirmationSc
 import MyTicketsScreen           from '../screens/Attendee/MyTicketsScreen';
 import CalendarScreen            from '../screens/Attendee/CalendarScreen';
 
-// Organizer
+// Organizer screens
 import OrganizerHomeScreen from '../screens/Organizer/OrganizerHomeScreen';
 import CreateEventScreen   from '../screens/Organizer/CreateEventScreen';
 import ManageEventScreen   from '../screens/Organizer/ManageEventScreen';
@@ -41,19 +45,31 @@ const Stack = createNativeStackNavigator();
 const Tab   = createBottomTabNavigator();
 
 const TabIcon = ({ emoji, label, focused }) => (
-  <View style={{ alignItems:'center' }}>
+  <View style={{ alignItems: 'center' }}>
     <Text style={{ fontSize: focused ? 22 : 18 }}>{emoji}</Text>
-    <Text style={{ fontSize:10, color: focused ? COLORS.primary : COLORS.gray, fontWeight: focused ? FONTS.bold : FONTS.regular, marginTop:2 }}>{label}</Text>
+    <Text style={{
+      fontSize: 10,
+      color: focused ? COLORS.primary : COLORS.gray,
+      fontWeight: focused ? FONTS.bold : FONTS.regular,
+      marginTop: 2,
+    }}>
+      {label}
+    </Text>
   </View>
 );
 
 const tabBarStyle = {
   headerShown:     false,
   tabBarShowLabel: false,
-  tabBarStyle:     { backgroundColor:COLORS.white, borderTopColor:COLORS.lightGray, height:65, paddingBottom:8 },
+  tabBarStyle:     {
+    backgroundColor: COLORS.white,
+    borderTopColor:  COLORS.lightGray,
+    height:          65,
+    paddingBottom:   8,
+  },
 };
 
-// Attendee tabs
+// Attendee bottom tabs
 const AttendeeTabs = () => (
   <Tab.Navigator screenOptions={tabBarStyle}>
     <Tab.Screen name="AttendeeHome"    component={AttendeeHomeScreen}
@@ -69,7 +85,7 @@ const AttendeeTabs = () => (
   </Tab.Navigator>
 );
 
-// Organizer tabs
+// Organizer bottom tabs
 const OrganizerTabs = () => (
   <Tab.Navigator screenOptions={tabBarStyle}>
     <Tab.Screen name="OrganizerDashboard" component={OrganizerHomeScreen}
@@ -81,9 +97,9 @@ const OrganizerTabs = () => (
   </Tab.Navigator>
 );
 
-// Auth stack — starts with Landing
+// Auth stack — starts with Landing page
 const AuthStack = () => (
-  <Stack.Navigator screenOptions={{ headerShown:false }}>
+  <Stack.Navigator screenOptions={{ headerShown: false }}>
     <Stack.Screen name="Landing"     component={LandingScreen} />
     <Stack.Screen name="Splash"      component={SplashScreen} />
     <Stack.Screen name="Login"       component={LoginScreen} />
@@ -95,7 +111,7 @@ const AuthStack = () => (
 
 // Attendee full stack
 const AttendeeStack = () => (
-  <Stack.Navigator screenOptions={{ headerShown:false }}>
+  <Stack.Navigator screenOptions={{ headerShown: false }}>
     <Stack.Screen name="AttendeeMain"        component={AttendeeTabs} />
     <Stack.Screen name="EventDetail"         component={EventDetailScreen} />
     <Stack.Screen name="Booking"             component={BookingScreen} />
@@ -109,7 +125,7 @@ const AttendeeStack = () => (
 
 // Organizer full stack
 const OrganizerStack = () => (
-  <Stack.Navigator screenOptions={{ headerShown:false }}>
+  <Stack.Navigator screenOptions={{ headerShown: false }}>
     <Stack.Screen name="OrganizerMain" component={OrganizerTabs} />
     <Stack.Screen name="CreateEvent"   component={CreateEventScreen} />
     <Stack.Screen name="ManageEvent"   component={ManageEventScreen} />
@@ -119,16 +135,34 @@ const OrganizerStack = () => (
   </Stack.Navigator>
 );
 
+// Loading screen while auth state resolves
+const SplashLoading = () => (
+  <View style={{ flex: 1, backgroundColor: COLORS.secondary, alignItems: 'center', justifyContent: 'center' }}>
+    <Text style={{ fontSize: 52, marginBottom: 20 }}>🎟️</Text>
+    <ActivityIndicator color={COLORS.primary} size="large" />
+    <Text style={{ color: 'rgba(255,255,255,0.5)', marginTop: 16, fontSize: 14 }}>Starting Plannify Events...</Text>
+  </View>
+);
+
 const RootNavigator = () => {
   const { user, userProfile, loading } = useAuth();
-  if (loading) return <LoadingScreen message="Starting Plannify Events..." />;
+
+  // Show loading while Firebase resolves auth state
+  if (loading) return <SplashLoading />;
+
   return (
     <NavigationContainer>
       {!user
+        // Not logged in — show auth screens
         ? <AuthStack />
-        : userProfile?.role === 'organizer'
-          ? <OrganizerStack />
-          : <AttendeeStack />
+        // Logged in — route by role
+        // IMPORTANT: wait for userProfile to load before routing
+        // This prevents organizers being sent to AttendeeStack
+        : !userProfile
+          ? <SplashLoading />
+          : userProfile.role === 'organizer'
+            ? <OrganizerStack />
+            : <AttendeeStack />
       }
     </NavigationContainer>
   );

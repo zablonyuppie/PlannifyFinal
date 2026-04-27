@@ -4,7 +4,7 @@ import { collection, getDocs, query, where, limit } from 'firebase/firestore';
 const GEMINI_API_KEY = 'AIzaSyAlAk_cFGjX20tQbWLebV1g_di1X8ZGC9Q';
 
 // Updated model name — gemini-2.0-flash is the current free model
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${GEMINI_API_KEY}`;
+const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`;
 const callGemini = async (prompt) => {
   const response = await fetch(GEMINI_URL, {
     method:  'POST',
