@@ -1,0 +1,32 @@
+{
+  "name": "plannify-backend",
+  "version": "1.0.0",
+  "description": "Plannify Events Backend API",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "test": "jest --coverage"
+  },
+  "dependencies": {
+    "axios": "^1.6.2",
+    "cors": "^2.8.5",
+    "date-fns": "^3.0.0",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "express-async-errors": "^3.1.1",
+    "express-validator": "^7.0.1",
+    "firebase-admin": "^10.3.0",
+    "helmet": "^7.1.0",
+    "morgan": "^1.10.0",
+    "nodemailer": "^8.0.4",
+    "qrcode": "^1.5.3",
+    "stripe": "^14.10.0",
+    "uuid": "^9.0.0"
+  },
+  "devDependencies": {
+    "jest": "^25.0.0",
+    "nodemon": "^3.0.2",
+    "supertest": "^6.3.3"
+  }
+}
